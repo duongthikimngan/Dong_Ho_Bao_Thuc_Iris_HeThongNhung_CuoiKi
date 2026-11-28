@@ -83,6 +83,7 @@ static void timer_cb(TimerHandle_t t)
     case T_DEBOUNCE:
     { /* sau 25 ms đọc lại mức nút */
         int lvl = gpio_get_level(PIN_ENC_SW);
+        log_post("SW lvl=%d pressed=%d", lvl, s_pressed);
         if (lvl == 0 && !s_pressed)
         {
             s_pressed = true;
@@ -99,6 +100,7 @@ static void timer_cb(TimerHandle_t t)
         break;
     }
     case T_LONG:
+        log_post("LONG fire");
         if (s_pressed && gpio_get_level(PIN_ENC_SW) == 0)
         {
             s_long_fired = true;
@@ -148,6 +150,6 @@ void app_timers_start(void)
     xTimerStart(t_dht, 0);
     xTimerStart(t_mq, 0);
     xTimerStart(t_bat, 0);
-    xTimerStart(t_dim, 0);
-    xTimerStart(t_off, 0);
+    // xTimerStart(t_dim, 0);
+    // xTimerStart(t_off, 0);
 }

@@ -7,6 +7,7 @@
 #include "esp_adc/adc_oneshot.h"
 #include "esp_adc/adc_cali.h"
 #include "esp_adc/adc_cali_scheme.h"
+#include "led_ws2812.h"
 
 #define MQ_CH ADC_CHANNEL_0  /* GPIO0 */
 #define BAT_CH ADC_CHANNEL_1 /* GPIO1 */
@@ -185,22 +186,44 @@ void sensor_task(void *arg)
 }
 
 /* ---------------- buzzer_task ---------------- */
-static void out(bool buz, bool led)
+/* ---------------- buzzer_task ---------------- */
+typedef struct
 {
-    if (PIN_LED == PIN_BUZZER)
-        gpio_set_level(PIN_BUZZER, buz || led);
-    else
+    uint8_t r, g, b, n;
+} led_col_t;
+
+/* Còi theo GPIO, LED là dải WS2812B-8. Chỉ gọi led_fill/led_off khi trạng thái đổi,
+ * để không refresh RMT mỗi nhịp 100 ms. */
+static void out(bool buz, bool led, led_col_t c)
+{
+    static uint32_t last_key = 0;
+    gpio_set_level(PIN_BUZZER, buz);
+    uint32_t key = led ? (((uint32_t)c.r << 24) | ((uint32_t)c.g << 16) | ((uint32_t)c.b << 8) | c.n) : 0;
+    if (key != last_key)
     {
-        gpio_set_level(PIN_BUZZER, buz);
-        gpio_set_level(PIN_LED, led);
+        last_key = key;
+        if (led)
+            led_fill(c.r, c.g, c.b, c.n);
+        else
+            led_off();
     }
 }
 
 void buzzer_task(void *arg)
 {
-    gpio_config_t io = {.pin_bit_mask = (1ULL << PIN_BUZZER) | (1ULL << PIN_LED), .mode = GPIO_MODE_OUTPUT};
+    static const led_col_t COL_NONE = {0, 0, 0, 0};
+    static const led_col_t COL_ALARM = {255, 0, 0, 8};  /* đỏ, cả 8 LED */
+    static const led_col_t COL_TIMER = {0, 0, 255, 8};  /* xanh dương */
+    static const led_col_t COL_SCHED = {0, 255, 0, 8};  /* xanh lá */
+    static const led_col_t COL_DANGER = {255, 0, 0, 4}; /* đỏ, 4 LED */
+    static const led_col_t COL_WARN = {255, 120, 0, 2}; /* cam, 2 LED */
+
+    gpio_config_t io = {.pin_bit_mask = 1ULL << PIN_BUZZER, .mode = GPIO_MODE_OUTPUT};
     gpio_config(&io);
-    out(false, false);
+    gpio_set_level(PIN_BUZZER, 0);
+    if (led_init() != ESP_OK)
+        log_post("ERR: WS2812 init failed");
+    out(false, false, COL_NONE);
     xEventGroupSync(ev_boot, BOOT_BUZZER, BOOT_ALL, portMAX_DELAY);
     for (;;)
     {
@@ -214,35 +237,41 @@ void buzzer_task(void *arg)
             if (!(ev & ALERT_MASK))
                 break;
             bool buz = false, led = false;
+            led_col_t col = COL_NONE;
             if (ev & EV_ALARM_RINGING)
             {
                 buz = ((n % 10) < 6) && !(n % 2);
                 led = buz;
+                col = COL_ALARM;
             } /* 3 bíp ngắn */
             else if (ev & EV_TIMER_DONE)
             {
                 buz = (n % 12) < 3 || ((n % 12) >= 5 && (n % 12) < 8);
                 led = buz;
+                col = COL_TIMER;
             }
             else if (ev & (EV_SCHED_END | EV_SCHED_BEEP))
             {
                 buz = (n % 20) < 5;
                 led = buz;
+                col = COL_SCHED;
             }
             else if (ev & EV_CO2_DANGER)
             {
                 buz = (n % 4) < 2;
                 led = buz;
+                col = COL_DANGER;
             }
             else
             {
                 led = g_blink;
+                col = COL_WARN;
             } /* CO2_WARN: LED nháy theo t_blink */
-            out(buz, led);
+            out(buz, led, col);
             n++;
             ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(300)); /* nhịp 100 ms từ t_beep */
         }
         xTimerStop(t_beep, 0);
-        out(false, false);
+        out(false, false, COL_NONE);
     }
 }
