@@ -197,7 +197,7 @@ typedef struct
 static void out(bool buz, bool led, led_col_t c)
 {
     static uint32_t last_key = 0;
-    gpio_set_level(PIN_BUZZER, buz);
+    gpio_set_level(PIN_BUZZER, BUZZER_ACTIVE_LOW ? !buz : buz);
     uint32_t key = led ? (((uint32_t)c.r << 24) | ((uint32_t)c.g << 16) | ((uint32_t)c.b << 8) | c.n) : 0;
     if (key != last_key)
     {
@@ -220,7 +220,8 @@ void buzzer_task(void *arg)
 
     gpio_config_t io = {.pin_bit_mask = 1ULL << PIN_BUZZER, .mode = GPIO_MODE_OUTPUT};
     gpio_config(&io);
-    gpio_set_level(PIN_BUZZER, 0);
+    gpio_set_level(PIN_BUZZER, BUZZER_ACTIVE_LOW ? 1 : 0);
+
     if (led_init() != ESP_OK)
         log_post("ERR: WS2812 init failed");
     out(false, false, COL_NONE);

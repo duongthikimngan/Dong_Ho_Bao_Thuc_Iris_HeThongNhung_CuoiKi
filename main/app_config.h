@@ -10,7 +10,7 @@
 #define PIN_ENC_B 8  /* EC11 B   (strapping) */
 #define PIN_ENC_SW 9 /* EC11 nút (BOOT) - đừng kéo xuống lúc cấp nguồn */
 #define PIN_TFT_DC 10
-#define PIN_BUZZER 20 /* KY-012 qua transistor */
+#define PIN_BUZZER 18 /* KY-012 qua transistor */
 /* ADC1: MQ135 AO = GPIO0 (ADC_CHANNEL_0), Pin = GPIO1 (ADC_CHANNEL_1) */
 
 /* ================= MÀN HÌNH ST7735 1.8" ================= */
@@ -49,3 +49,4 @@
 #define NTP_SERVER "pool.ntp.org"
 #define TZ_STRING "ICT-7" /* Việt Nam UTC+7 */
 #define EXP_NO_I2C_MUTEX 0
+#define BUZZER_ACTIVE_LOW 1
