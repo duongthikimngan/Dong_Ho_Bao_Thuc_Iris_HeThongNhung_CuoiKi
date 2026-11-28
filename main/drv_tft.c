@@ -20,7 +20,9 @@ static void tx(const void *b, size_t n, int dc)
 {
     gpio_set_level(PIN_TFT_DC, dc);
     spi_transaction_t t = {.length = n * 8, .tx_buffer = b};
-    spi_device_polling_transmit(s_dev, &t);
+    esp_err_t err = spi_device_polling_transmit(s_dev, &t);
+    if (err != ESP_OK)
+        ESP_LOGE("tft", "SPI transfer failed: %s", esp_err_to_name(err));
 }
 static void cmd(uint8_t c, const uint8_t *d, size_t n)
 {
@@ -71,26 +73,21 @@ void tft_init(void)
     cmd(0x21, NULL, 0);
 #endif
     cmd(0x29, NULL, 0);
-    uint16_t cols[] = {RGB565(255, 0, 0), RGB565(0, 255, 0), RGB565(0, 0, 255), 0};
-    for (int i = 0; i < 4; i++)
+
+    /* Short panel write-path self-test before the UI takes ownership. */
+    static const uint16_t test_colors[] = {
+        RGB565(255, 0, 0), RGB565(0, 255, 0), RGB565(0, 0, 255), 0};
+    for (size_t i = 0; i < sizeof(test_colors) / sizeof(test_colors[0]); i++)
     {
-        tft_fill(cols[i]);
+        tft_fill(test_colors[i]);
         tft_flush(false);
-        vTaskDelay(pdMS_TO_TICKS(600));
+        vTaskDelay(pdMS_TO_TICKS(300));
     }
 }
 
 void tft_display(bool on)
 {
     cmd(on ? 0x29 : 0x28, NULL, 0);
-    for (int i = 0; i < 3; i++)
-    {
-        const uint16_t c[3] = {RGB565(255, 0, 0), RGB565(0, 255, 0), RGB565(0, 0, 255)};
-        tft_fill(c[i]);
-        tft_flush(false);
-        log_post("TFT test color %d", i);
-        vTaskDelay(pdMS_TO_TICKS(1000));
-    }
 }
 
 void tft_fill(uint16_t c)
@@ -124,6 +121,15 @@ void tft_rect(int x, int y, int w, int h, uint16_t c)
 }
 
 int tft_text_w(const char *s, int sc) { return (int)strlen(s) * 6 * sc - sc; }
+
+uint32_t tft_checksum(void)
+{
+    const uint8_t *p = (const uint8_t *)s_fb;
+    uint32_t hash = 2166136261u;
+    for (size_t i = 0; i < sizeof(s_fb); i++)
+        hash = (hash ^ p[i]) * 16777619u;
+    return hash;
+}
 
 void tft_text(int x, int y, int sc, uint16_t c, const char *s)
 {

@@ -252,6 +252,8 @@ void display_task(void *arg)
     view_t cur;
     bool have = false;
     uint8_t last_dim = 0;
+    uint8_t last_mode = UINT8_MAX;
+    uint8_t rendered_mode = UINT8_MAX;
     for (;;)
     {
         view_t v;
@@ -259,6 +261,11 @@ void display_task(void *arg)
         {
             cur = v;
             have = true;
+            if (cur.mode != last_mode)
+            {
+                last_mode = cur.mode;
+                log_post("TFT received mode %u", (unsigned)cur.mode);
+            }
         }
         if (!have)
             continue;
@@ -296,6 +303,13 @@ void display_task(void *arg)
                 break;
             }
         tft_flush(cur.dim == 1);
+        if (cur.mode != rendered_mode)
+        {
+            rendered_mode = cur.mode;
+            log_post("TFT frame mode=%u hash=%08lx ring=%u dim=%u",
+                     (unsigned)rendered_mode, (unsigned long)tft_checksum(),
+                     (unsigned)((cur.flags & RING_MASK) != 0), (unsigned)cur.dim);
+        }
     }
 }
 
