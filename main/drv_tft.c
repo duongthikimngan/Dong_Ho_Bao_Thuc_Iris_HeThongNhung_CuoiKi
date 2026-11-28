@@ -7,6 +7,7 @@
 #include "esp_attr.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
+#include "esp_log.h"
 
 static spi_device_handle_t s_dev;
 DMA_ATTR static uint16_t s_fb[TFT_W * TFT_H];
@@ -36,12 +37,17 @@ static void cmd(uint8_t c, const uint8_t *d, size_t n)
 
 void tft_init(void)
 {
-    gpio_config_t io = {.pin_bit_mask = 1ULL << PIN_TFT_DC, .mode = GPIO_MODE_OUTPUT};
+    gpio_config_t io = {.pin_bit_mask = (1ULL << PIN_TFT_DC) | (1ULL << PIN_TFT_RST), .mode = GPIO_MODE_OUTPUT};
     gpio_config(&io);
+    gpio_set_level(PIN_TFT_RST, 0);
+    vTaskDelay(pdMS_TO_TICKS(50));
+    gpio_set_level(PIN_TFT_RST, 1);
+    vTaskDelay(pdMS_TO_TICKS(150));
     spi_bus_config_t bc = {.mosi_io_num = PIN_TFT_MOSI, .miso_io_num = -1, .sclk_io_num = PIN_TFT_SCK, .quadwp_io_num = -1, .quadhd_io_num = -1, .max_transfer_sz = 8192};
-    spi_bus_initialize(SPI2_HOST, &bc, SPI_DMA_CH_AUTO);
-    spi_device_interface_config_t dc = {.clock_speed_hz = 20 * 1000 * 1000, .mode = 0, .spics_io_num = -1, .queue_size = 1}; /* CS nối GND */
-    spi_bus_add_device(SPI2_HOST, &dc, &s_dev);
+    esp_err_t e1 = spi_bus_initialize(SPI2_HOST, &bc, SPI_DMA_CH_AUTO);
+    spi_device_interface_config_t dc = {.clock_speed_hz = 4 * 1000 * 1000, .mode = 0, .spics_io_num = -1, .queue_size = 1}; /* CS nối GND */
+    esp_err_t e2 = spi_bus_add_device(SPI2_HOST, &dc, &s_dev);
+    ESP_LOGW("tft", "spi init=%d add=%d", (int)e1, (int)e2);
 
     cmd(0x01, NULL, 0);
     vTaskDelay(pdMS_TO_TICKS(150)); /* SWRESET (RST nối 3V3) */
@@ -65,11 +71,27 @@ void tft_init(void)
     cmd(0x21, NULL, 0);
 #endif
     cmd(0x29, NULL, 0);
-    tft_fill(0);
-    tft_flush(false);
+    uint16_t cols[] = {RGB565(255, 0, 0), RGB565(0, 255, 0), RGB565(0, 0, 255), 0};
+    for (int i = 0; i < 4; i++)
+    {
+        tft_fill(cols[i]);
+        tft_flush(false);
+        vTaskDelay(pdMS_TO_TICKS(600));
+    }
 }
 
-void tft_display(bool on) { cmd(on ? 0x29 : 0x28, NULL, 0); }
+void tft_display(bool on)
+{
+    cmd(on ? 0x29 : 0x28, NULL, 0);
+    for (int i = 0; i < 3; i++)
+    {
+        const uint16_t c[3] = {RGB565(255, 0, 0), RGB565(0, 255, 0), RGB565(0, 0, 255)};
+        tft_fill(c[i]);
+        tft_flush(false);
+        log_post("TFT test color %d", i);
+        vTaskDelay(pdMS_TO_TICKS(1000));
+    }
+}
 
 void tft_fill(uint16_t c)
 {

@@ -42,21 +42,19 @@ static void check_alarms(const rtc_time_t *t)
 
 void clock_task(void *arg)
 {
-    xEventGroupWaitBits(ev_state, EV_RTC_READY | EV_TFT_READY | EV_SENSOR_READY, pdFALSE, pdTRUE, portMAX_DELAY);
-    uint8_t last = 255, last_min = 255;
+    xEventGroupWaitBits(ev_state, EV_TFT_READY | EV_SENSOR_READY, pdFALSE, pdTRUE, portMAX_DELAY);
+    uint8_t last = 255;
     for (;;)
     {
-        ulTaskNotifyTake(pdTRUE, portMAX_DELAY); /* mỗi 250 ms từ t_clock */
-        rtc_time_t t;
-        bool valid = time_now(&t);
+        ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
+        time_t now;
+        time(&now);
+        struct tm tm;
+        localtime_r(&now, &tm);
+        rtc_time_t t = {.h = tm.tm_hour, .m = tm.tm_min, .s = tm.tm_sec, .day = tm.tm_mday, .mon = tm.tm_mon + 1, .year = tm.tm_year + 1900};
         portENTER_CRITICAL(&g_mux);
         g_time = t;
         portEXIT_CRITICAL(&g_mux);
-        if (valid && t.m != last_min)
-        {
-            last_min = t.m;
-            check_alarms(&t);
-        } /* thay cho SQW */
         if (t.s != last)
         {
             last = t.s;

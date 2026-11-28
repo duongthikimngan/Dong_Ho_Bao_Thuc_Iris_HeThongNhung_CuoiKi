@@ -4,6 +4,8 @@
 #include "nvs_flash.h"
 #include "nvs.h"
 #include "app.h"
+#include <stdlib.h>
+#include <time.h>
 
 EventGroupHandle_t ev_boot, ev_state;
 SemaphoreHandle_t i2c_mutex, cfg_mutex, sem_rtc, sem_enc;
@@ -73,6 +75,8 @@ void log_post(const char *fmt, ...)
 
 void app_main(void)
 {
+    setenv("TZ", "ICT-7", 1);
+    tzset();
     esp_err_t r = nvs_flash_init();
     if (r == ESP_ERR_NVS_NO_FREE_PAGES || r == ESP_ERR_NVS_NEW_VERSION_FOUND)
     {

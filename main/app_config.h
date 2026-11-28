@@ -11,6 +11,8 @@
 #define PIN_ENC_SW 9 /* EC11 nút (BOOT) - đừng kéo xuống lúc cấp nguồn */
 #define PIN_TFT_DC 10
 #define PIN_BUZZER 18 /* KY-012 qua transistor */
+#define PIN_TFT_RST 4
+#define PIN_TFT_CS 5
 /* ADC1: MQ135 AO = GPIO0 (ADC_CHANNEL_0), Pin = GPIO1 (ADC_CHANNEL_1) */
 
 /* ================= MÀN HÌNH ST7735 1.8" ================= */
