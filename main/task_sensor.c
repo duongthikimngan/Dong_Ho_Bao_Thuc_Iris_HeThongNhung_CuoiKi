@@ -64,7 +64,6 @@ static int batt_pct(int mv)
 
 static void eval_co2(int co2, int thr)
 {
-    static int last_lvl = 0;
     uint32_t ev = xEventGroupGetBits(ev_state);
     bool warn = ev & EV_CO2_WARN, dang = ev & EV_CO2_DANGER;
     if (!dang && co2 >= CO2_DANGER_PPM)
@@ -78,9 +77,10 @@ static void eval_co2(int co2, int thr)
     if (dang)
         warn = true;
     int lvl = dang ? 2 : (warn ? 1 : 0);
-    if (lvl == last_lvl)
+    bool old_warn = (ev & EV_CO2_WARN) != 0;
+    bool old_dang = (ev & EV_CO2_DANGER) != 0;
+    if (warn == old_warn && dang == old_dang)
         return;
-    last_lvl = lvl;
     if (dang)
         xEventGroupSetBits(ev_state, EV_CO2_DANGER);
     else
@@ -132,8 +132,25 @@ void sensor_task(void *arg)
         }
         if (n & S_MQ)
         {
-            float vo = read_mv(MQ_CH, s_cal_mq) / 1000.0f * MQ_DIV_RATIO;
-            if (vo > 0.05f && vo < MQ_VCC)
+            int adc_mv = read_mv(MQ_CH, s_cal_mq);
+            float vo = adc_mv / 1000.0f * MQ_DIV_RATIO;
+            /* Reject an open/unplugged input near ground and a saturated ADC.
+             * A disconnected floating wire cannot be identified reliably in software. */
+            if (adc_mv < 80 || adc_mv >= 2800 || vo >= MQ_VCC)
+            {
+                bool was_valid;
+                portENTER_CRITICAL(&g_mux);
+                was_valid = g_sensors.co2_ok;
+                g_sensors.co2_ok = false;
+                g_sensors.co2 = 0;
+                portEXIT_CRITICAL(&g_mux);
+                co2f = -1;
+                xEventGroupClearBits(ev_state, EV_CO2_WARN | EV_CO2_DANGER);
+                xTimerStop(t_blink, 0);
+                if (was_valid)
+                    log_post("MQ135 input invalid/open or ADC saturated (%d mV)", adc_mv);
+            }
+            else
             {
                 last_rs = MQ_RL_KOHM * (MQ_VCC - vo) / vo;
                 cfg_t c;
@@ -150,6 +167,7 @@ void sensor_task(void *arg)
                 co2f = co2f < 0 ? ppm : co2f * 0.8f + ppm * 0.2f;
                 portENTER_CRITICAL(&g_mux);
                 g_sensors.co2 = (int)co2f;
+                g_sensors.co2_ok = true;
                 portEXIT_CRITICAL(&g_mux);
                 if (!(xEventGroupGetBits(ev_state) & EV_WARMING_UP))
                     eval_co2((int)co2f, c.co2_thr);
@@ -224,12 +242,15 @@ void buzzer_task(void *arg)
 
     if (led_init() != ESP_OK)
         log_post("ERR: WS2812 init failed");
+    else
+        log_post("WS2812 ready");
     out(false, false, COL_NONE);
     xEventGroupSync(ev_boot, BOOT_BUZZER, BOOT_ALL, portMAX_DELAY);
     for (;;)
     {
         /* TUẦN 15: chờ BẤT KỲ bit cảnh báo (OR), không xoá bit */
-        xEventGroupWaitBits(ev_state, ALERT_MASK, pdFALSE, pdFALSE, portMAX_DELAY);
+        uint32_t alerts = xEventGroupWaitBits(ev_state, ALERT_MASK, pdFALSE, pdFALSE, portMAX_DELAY);
+        log_post("Alert outputs active flags=%08lx", (unsigned long)(alerts & ALERT_MASK));
         xTimerStart(t_beep, 0);
         uint32_t n = 0;
         for (;;)

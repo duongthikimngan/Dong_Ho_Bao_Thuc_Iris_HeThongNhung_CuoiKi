@@ -60,6 +60,7 @@ static void timer_cb(TimerHandle_t t)
             xTaskNotifyGive(h_buzzer);
         break;
     case T_CD:
+        log_post("Countdown timer callback");
         xTaskNotify(h_event, N_CD_DONE, eSetBits);
         break;
     case T_SNOOZE:

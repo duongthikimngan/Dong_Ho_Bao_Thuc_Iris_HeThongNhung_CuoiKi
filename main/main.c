@@ -98,7 +98,7 @@ void app_main(void)
     app_timers_create();
 
     xTaskCreate(log_task, "log", 3072, NULL, 1, &h_log);
-    xTaskCreate(display_task, "display", 4096, NULL, 2, &h_display);
+    xTaskCreate(display_task, "display", 4096, NULL, 4, &h_display);
     xTaskCreate(sensor_task, "sensor", 4096, NULL, 3, &h_sensor);
     xTaskCreate(buzzer_task, "buzzer", 3072, NULL, 3, &h_buzzer);
     xTaskCreate(ui_task, "ui", 4096, NULL, 4, &h_ui);

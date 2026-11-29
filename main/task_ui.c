@@ -80,9 +80,13 @@ static void on_press(void) {
             else if (cd_m * 60 + cd_s > 0) {                   /* START */
                 uint32_t ms = (cd_m * 60 + cd_s) * 1000u;
                 xEventGroupClearBits(ev_state, EV_TIMER_DONE);
-                xTimerChangePeriod(t_cd, pdMS_TO_TICKS(ms), 0); /* đặt chu kỳ + chạy one-shot */
-                xEventGroupSetBits(ev_state, EV_TIMER_RUNNING);
-                cd_state = CD_RUN; log_post("Countdown start %02d:%02d", cd_m, cd_s);
+                if (xTimerChangePeriod(t_cd, pdMS_TO_TICKS(ms), pdMS_TO_TICKS(100)) == pdPASS) {
+                    xEventGroupSetBits(ev_state, EV_TIMER_RUNNING);
+                    cd_state = CD_RUN;
+                    log_post("Countdown start %02d:%02d", cd_m, cd_s);
+                } else {
+                    log_post("ERR: countdown timer start failed");
+                }
             }
         } else if (cd_state == CD_RUN) {                        /* PAUSE: lấy phần còn lại rồi stop */
             cd_rem_ms = rem_ms(t_cd); xTimerStop(t_cd, 0);
@@ -140,7 +144,14 @@ void ui_task(void *arg) {
             }
             if (e.type == UI_ROT) on_rot(e.d);
             else if (e.type == UI_PRESS) on_press();
-            else { commit(); mode = (mode + 1) % 5; log_post("Mode %d", mode); }
+            else {
+                commit();
+                mode = (mode + 1) % 5;
+                sel[mode] = 0;
+                if (mode != M_MON) xTimerReset(t_menu, 0);
+                else xTimerStop(t_menu, 0);
+                log_post("Mode %d", mode);
+            }
             break; }
         }
         publish(xEventGroupGetBits(ev_state));

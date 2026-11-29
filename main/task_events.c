@@ -58,6 +58,8 @@ void clock_task(void *arg)
         if (t.s != last)
         {
             last = t.s;
+            if (g_time_valid && t.s == 0)
+                check_alarms(&t);
             ui_evt_t ev = {UI_TICK, 0};
             xQueueSend(q_ui, &ev, 0);
         }

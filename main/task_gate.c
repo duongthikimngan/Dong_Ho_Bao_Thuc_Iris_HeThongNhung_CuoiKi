@@ -111,8 +111,13 @@ static void draw_monitor(const view_t *v, bool blink)
         strcpy(b, "WARM");
         lvl = -1;
     }
-    else
+    else if (s->co2_ok)
         snprintf(b, sizeof b, "%dPPM", s->co2);
+    else
+    {
+        strcpy(b, "--");
+        lvl = -1;
+    }
     ctext(119, 89, 2, lvl >= 2 ? C_RED : (lvl == 1 ? C_ORANGE : C_GREEN), b);
     static const uint16_t seg[4] = {RGB565(90, 200, 90), RGB565(220, 220, 70), RGB565(230, 150, 50), RGB565(210, 80, 80)};
     for (int i = 0; i < 4; i++)
@@ -309,6 +314,7 @@ void display_task(void *arg)
             log_post("TFT frame mode=%u hash=%08lx ring=%u dim=%u",
                      (unsigned)rendered_mode, (unsigned long)tft_checksum(),
                      (unsigned)((cur.flags & RING_MASK) != 0), (unsigned)cur.dim);
+            log_post("stk disp=%u", (unsigned)uxTaskGetStackHighWaterMark(NULL));
         }
     }
 }

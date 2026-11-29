@@ -39,11 +39,10 @@ static void cmd(uint8_t c, const uint8_t *d, size_t n)
 
 void tft_init(void)
 {
-    gpio_config_t io = {.pin_bit_mask = (1ULL << PIN_TFT_DC) | (1ULL << PIN_TFT_RST), .mode = GPIO_MODE_OUTPUT};
+    /* TFT RST is hard-wired to 3V3; only configure the data/command pin here. */
+    gpio_config_t io = {.pin_bit_mask = (1ULL << PIN_TFT_DC), .mode = GPIO_MODE_OUTPUT};
     gpio_config(&io);
-    gpio_set_level(PIN_TFT_RST, 0);
-    vTaskDelay(pdMS_TO_TICKS(50));
-    gpio_set_level(PIN_TFT_RST, 1);
+    /* Give the panel time to power up before sending its software reset. */
     vTaskDelay(pdMS_TO_TICKS(150));
     spi_bus_config_t bc = {.mosi_io_num = PIN_TFT_MOSI, .miso_io_num = -1, .sclk_io_num = PIN_TFT_SCK, .quadwp_io_num = -1, .quadhd_io_num = -1, .max_transfer_sz = 8192};
     esp_err_t e1 = spi_bus_initialize(SPI2_HOST, &bc, SPI_DMA_CH_AUTO);

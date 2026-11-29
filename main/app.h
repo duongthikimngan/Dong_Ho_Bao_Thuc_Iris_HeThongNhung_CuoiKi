@@ -68,7 +68,7 @@ typedef struct {
     float mq_r0;
 } cfg_t;
 
-typedef struct { float temp, hum; int co2, batt_pct, batt_mv; bool dht_ok; } sensors_t;
+typedef struct { float temp, hum; int co2, batt_pct, batt_mv; bool dht_ok, co2_ok; } sensors_t;
 
 typedef struct {                 /* "yêu cầu vẽ" gửi cho Display gatekeeper */
     uint8_t mode, sel, dim, cd_state;
