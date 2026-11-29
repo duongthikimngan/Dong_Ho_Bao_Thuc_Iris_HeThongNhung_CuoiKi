@@ -1,7 +1,7 @@
 # Desk Clock – FreeRTOS (ESP32-C3, ESP-IDF v6.0.2)
 
-Đồng hồ để bàn: giờ (DS3231), báo thức, đếm ngược, hẹn giờ theo giờ thực, nhiệt độ/độ ẩm (DHT22),
-eCO2 (MQ135), % pin, TFT ST7735 1.8" + encoder EC11, còi KY-012 + LED.
+Đồng hồ báo thức: báo thức, đếm ngược, hẹn giờ theo giờ thực, nhiệt độ/độ ẩm (DHT22),
+eCO2 (MQ135), % pin, TFT ST7735 1.8" + encoder EC11, còi KY-012 + LED(WS2812)
 
 ## Build
     idf.py set-target esp32c3
