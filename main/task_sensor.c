@@ -210,17 +210,19 @@ typedef struct
     uint8_t r, g, b, n;
 } led_col_t;
 
-/* Còi theo GPIO, LED là dải WS2812B-8. Chỉ gọi led_fill/led_off khi trạng thái đổi,
- * để không refresh RMT mỗi nhịp 100 ms. */
-static void out(bool buz, bool led, led_col_t c)
+/* Còi theo GPIO; WS2812B-8 chạy cầu vồng mặc định, cảnh báo đổi sang hiệu ứng riêng. */
+static void out(bool buz, bool led, led_col_t c, bool rainbow, uint8_t phase)
 {
     static uint32_t last_key = 0;
     gpio_set_level(PIN_BUZZER, BUZZER_ACTIVE_LOW ? !buz : buz);
-    uint32_t key = led ? (((uint32_t)c.r << 24) | ((uint32_t)c.g << 16) | ((uint32_t)c.b << 8) | c.n) : 0;
+    uint32_t key = rainbow ? (0x80000000u | ((uint32_t)phase << 16)) :
+                   (led ? (((uint32_t)c.r << 24) | ((uint32_t)c.g << 16) | ((uint32_t)c.b << 8) | c.n) : 0);
     if (key != last_key)
     {
         last_key = key;
-        if (led)
+        if (rainbow)
+            led_rainbow(phase);
+        else if (led)
             led_fill(c.r, c.g, c.b, c.n);
         else
             led_off();
@@ -244,12 +246,20 @@ void buzzer_task(void *arg)
         log_post("ERR: WS2812 init failed");
     else
         log_post("WS2812 ready");
-    out(false, false, COL_NONE);
+    uint8_t idle_phase = 0;
+    out(false, false, COL_NONE, true, idle_phase);
     xEventGroupSync(ev_boot, BOOT_BUZZER, BOOT_ALL, portMAX_DELAY);
     for (;;)
     {
-        /* TUẦN 15: chờ BẤT KỲ bit cảnh báo (OR), không xoá bit */
-        uint32_t alerts = xEventGroupWaitBits(ev_state, ALERT_MASK, pdFALSE, pdFALSE, portMAX_DELAY);
+        /* Khi không có cảnh báo, dịch cầu vồng nhẹ mỗi 80 ms. */
+        uint32_t alerts = xEventGroupWaitBits(ev_state, ALERT_MASK, pdFALSE, pdFALSE,
+                                              pdMS_TO_TICKS(80));
+        if (!(alerts & ALERT_MASK))
+        {
+            idle_phase = (uint8_t)(idle_phase + 4);
+            out(false, false, COL_NONE, true, idle_phase);
+            continue;
+        }
         log_post("Alert outputs active flags=%08lx", (unsigned long)(alerts & ALERT_MASK));
         xTimerStart(t_beep, 0);
         uint32_t n = 0;
@@ -258,12 +268,13 @@ void buzzer_task(void *arg)
             uint32_t ev = xEventGroupGetBits(ev_state);
             if (!(ev & ALERT_MASK))
                 break;
-            bool buz = false, led = false;
+            bool buz = false, led = false, rainbow = false;
             led_col_t col = COL_NONE;
             if (ev & EV_ALARM_RINGING)
             {
                 buz = ((n % 10) < 6) && !(n % 2);
                 led = buz;
+                rainbow = buz; /* cau vong nhap nhay dong bo voi nhip bao thuc */
                 col = COL_ALARM;
             } /* 3 bíp ngắn */
             else if (ev & EV_TIMER_DONE)
@@ -289,11 +300,11 @@ void buzzer_task(void *arg)
                 led = g_blink;
                 col = COL_WARN;
             } /* CO2_WARN: LED nháy theo t_blink */
-            out(buz, led, col);
+            out(buz, led, col, rainbow, (uint8_t)(n * 13));
             n++;
             ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(300)); /* nhịp 100 ms từ t_beep */
         }
         xTimerStop(t_beep, 0);
-        out(false, false, COL_NONE);
+        out(false, false, COL_NONE, true, idle_phase);
     }
 }

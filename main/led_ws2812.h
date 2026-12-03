@@ -9,3 +9,4 @@
 esp_err_t led_init(void);
 void led_fill(uint8_t r, uint8_t g, uint8_t b, uint8_t count); /* sang `count` LED dau */
 void led_off(void);
+void led_rainbow(uint8_t phase); /* cau vong tren ca dai, phase doi mau */

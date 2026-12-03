@@ -8,6 +8,7 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include "esp_log.h"
+#include "esp_err.h"
 
 static spi_device_handle_t s_dev;
 DMA_ATTR static uint16_t s_fb[TFT_W * TFT_H];
@@ -39,19 +40,23 @@ static void cmd(uint8_t c, const uint8_t *d, size_t n)
 
 void tft_init(void)
 {
-    /* TFT RST is hard-wired to 3V3; only configure the data/command pin here. */
-    gpio_config_t io = {.pin_bit_mask = (1ULL << PIN_TFT_DC), .mode = GPIO_MODE_OUTPUT};
-    gpio_config(&io);
-    /* Give the panel time to power up before sending its software reset. */
-    vTaskDelay(pdMS_TO_TICKS(150));
+    gpio_config_t io = {
+        .pin_bit_mask = (1ULL << PIN_TFT_DC) | (1ULL << PIN_TFT_RST),
+        .mode = GPIO_MODE_OUTPUT,
+    };
+    ESP_ERROR_CHECK(gpio_config(&io));
+    gpio_set_level(PIN_TFT_RST, 0);
+    vTaskDelay(pdMS_TO_TICKS(20));
+    gpio_set_level(PIN_TFT_RST, 1);
+    vTaskDelay(pdMS_TO_TICKS(120));
+
     spi_bus_config_t bc = {.mosi_io_num = PIN_TFT_MOSI, .miso_io_num = -1, .sclk_io_num = PIN_TFT_SCK, .quadwp_io_num = -1, .quadhd_io_num = -1, .max_transfer_sz = 8192};
-    esp_err_t e1 = spi_bus_initialize(SPI2_HOST, &bc, SPI_DMA_CH_AUTO);
-    spi_device_interface_config_t dc = {.clock_speed_hz = 4 * 1000 * 1000, .mode = 0, .spics_io_num = -1, .queue_size = 1}; /* CS nối GND */
-    esp_err_t e2 = spi_bus_add_device(SPI2_HOST, &dc, &s_dev);
-    ESP_LOGW("tft", "spi init=%d add=%d", (int)e1, (int)e2);
+    ESP_ERROR_CHECK(spi_bus_initialize(SPI2_HOST, &bc, SPI_DMA_CH_AUTO));
+    spi_device_interface_config_t dc = {.clock_speed_hz = 4 * 1000 * 1000, .mode = 0, .spics_io_num = PIN_TFT_CS, .queue_size = 1};
+    ESP_ERROR_CHECK(spi_bus_add_device(SPI2_HOST, &dc, &s_dev));
 
     cmd(0x01, NULL, 0);
-    vTaskDelay(pdMS_TO_TICKS(150)); /* SWRESET (RST nối 3V3) */
+    vTaskDelay(pdMS_TO_TICKS(150)); /* SWRESET */
     cmd(0x11, NULL, 0);
     vTaskDelay(pdMS_TO_TICKS(150)); /* SLPOUT */
     CMD(0xB1, 0x01, 0x2C, 0x2D);

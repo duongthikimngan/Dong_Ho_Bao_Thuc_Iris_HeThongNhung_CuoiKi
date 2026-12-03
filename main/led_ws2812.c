@@ -76,3 +76,30 @@ void led_off(void)
     memset(s_buf, 0, sizeof s_buf);
     send();
 }
+/* Vong mau HSV don gian, chia deu mau tren toan bo dai LED. */
+static void wheel(uint8_t pos, uint8_t *r, uint8_t *g, uint8_t *b)
+{
+    if (pos < 85) {
+        *r = (uint8_t)(255 - pos * 3); *g = (uint8_t)(pos * 3); *b = 0;
+    } else if (pos < 170) {
+        pos = (uint8_t)(pos - 85);
+        *r = 0; *g = (uint8_t)(255 - pos * 3); *b = (uint8_t)(pos * 3);
+    } else {
+        pos = (uint8_t)(pos - 170);
+        *r = (uint8_t)(pos * 3); *g = 0; *b = (uint8_t)(255 - pos * 3);
+    }
+}
+
+void led_rainbow(uint8_t phase)
+{
+    if (s_chan == NULL)
+        return;
+    for (uint8_t i = 0; i < LED_STRIP_COUNT; i++) {
+        uint8_t r, g, b;
+        wheel((uint8_t)(phase + (uint16_t)i * 256 / LED_STRIP_COUNT), &r, &g, &b);
+        s_buf[3 * i + 0] = (uint8_t)((g * LED_MAX_BRIGHT) / 255);
+        s_buf[3 * i + 1] = (uint8_t)((r * LED_MAX_BRIGHT) / 255);
+        s_buf[3 * i + 2] = (uint8_t)((b * LED_MAX_BRIGHT) / 255);
+    }
+    send();
+}

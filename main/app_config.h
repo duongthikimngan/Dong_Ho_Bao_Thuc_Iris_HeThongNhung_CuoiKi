@@ -3,17 +3,15 @@
  * Đổi tại đây nếu board/module của bạn khác. Kiểm tra lại pinout thực tế! */
 #define PIN_ENC_A 2 /* EC11 A   (strapping, có pull-up là an toàn) */
 #define PIN_DHT 3
-#define PIN_I2C_SDA 4
-#define PIN_I2C_SCL 5
+#define PIN_TFT_RST 4
+#define PIN_TFT_CS 5
 #define PIN_TFT_SCK 6
 #define PIN_TFT_MOSI 7
-#define PIN_ENC_B 8  /* EC11 B   (strapping) */
-#define PIN_ENC_SW 9 /* EC11 nút (BOOT) - đừng kéo xuống lúc cấp nguồn */
+#define PIN_ENC_B 8  /* EC11 B (strapping) */
+#define PIN_ENC_SW 9 /* EC11 PUSH/BOOT - không giữ nút lúc bật nguồn */
 #define PIN_TFT_DC 10
-#define PIN_BUZZER 18 /* KY-012 qua transistor */
-/* TFT RST is connected directly to 3V3; no ESP32 GPIO is used. */
-#define PIN_TFT_CS 5
-/* ADC1: MQ135 AO = GPIO0 (ADC_CHANNEL_0), Pin = GPIO1 (ADC_CHANNEL_1) */
+#define PIN_BUZZER 18 /* KY-012 control */
+/* ADC1: MQ135 AO = GPIO0, battery divider = GPIO1; DS3231 not connected */
 
 /* ================= MÀN HÌNH ST7735 1.8" ================= */
 #define TFT_W 160
@@ -38,11 +36,11 @@
 #define MENU_MS 20000
 #define RING_TIMEOUT_MS 60000
 #define SNOOZE_MS (5 * 60 * 1000)
-#define MQ_WARMUP_S 60 /* MQ135 thật nên >= 180 s */
+#define MQ_WARMUP_S 180 /* thời gian ổn định trước khi đánh giá cảnh báo */
 #define CO2_DANGER_PPM 2000
 #define MQ_RL_KOHM 10.0f
-#define MQ_VCC 5.0f
-#define MQ_DIV_RATIO 1.5f /* chia áp 10k+20k: Vao = Vadc * 1.5 */
+#define MQ_VCC 5.0f /* MQ135 chạy nguồn 5V */
+#define MQ_DIV_RATIO 2.09f /* R trên 6.3k, R dưới 5.8k */
 #define MQ_R0_DEFAULT 30.0f
 #define BAT_DIV_RATIO 2.0f /* chia áp 100k/100k */
 /* ================= WI-FI / NTP ================= */
